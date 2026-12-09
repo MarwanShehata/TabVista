@@ -37,27 +37,20 @@
         </ul>
       </section>
     </section>
-    <section class="center" role="region" aria-label="Clock and Mantra">
+    <section class="center" role="region" aria-label="Clock and greeting">
       <h1 class="clock no-select" aria-live="polite"></h1>
-      <h2 class="mantra no-select" aria-live="polite">
-        <span id="greeting" class="greeting"></span>
-        <span class="name"></span>
-      </h2>
-      <form class="userForm">
-        <input
-          type="text"
-          id="firstName"
-          placeholder="Your first name"
-          required
-        />
+      <h2 class="mantra"><span id="greeting" class="greeting"></span><span class="nameSlot"><span class="nameSeparator" aria-hidden="true">,&nbsp;</span><span class="nameMeasure" aria-hidden="true"></span><input type="text" id="firstName" class="nameInput" autocomplete="given-name" spellcheck="false" enterkeyhint="done" maxlength="16" aria-label="Your first name" /><span class="enterHint" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M20 6v5.5a4 4 0 0 1-4 4H5" /><path d="M9 11.5l-4 4 4 4" /></svg></span></span></h2>
+      <div class="emailStep">
         <input
           type="email"
           id="email"
-          placeholder="Enter your email"
-          required
+          class="emailInput"
+          placeholder="your email"
+          autocomplete="email"
+          aria-label="Your email (optional)"
         />
-        <button class="btn" type="submit">Submit</button>
-      </form>
+        <button class="skipEmail" type="button">skip</button>
+      </div>
     </section>
     <aside
       class="bottomLeft no-select"
