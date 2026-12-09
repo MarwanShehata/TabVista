@@ -1,102 +1,248 @@
 /* eslint max-classes-per-file: "off" */
 /* eslint-disable */
-let firstNameLocalStorage;
-document.addEventListener('DOMContentLoaded', function () {
-  fadeIn(document.querySelector('.fade-in'));
+/* ------------------------------------------------------------------
+   Clock and greeting
+   The greeting is the field: at rest it reads "Good Evening" on its own,
+   with no border, no box, no placeholder and no button. Clicking it lets
+   you type your name straight into the line; Enter commits it, Escape drops
+   it. The email line then fades in below and can be skipped for good.
+------------------------------------------------------------------- */
+const NAME_KEY = 'firstName';
+const EMAIL_KEY = 'email';
+const EMAIL_SKIPPED_KEY = 'tabvistaEmailSkipped';
 
-  const userForm = document.querySelector('.userForm');
-  const clock = document.querySelector('.clock');
-  const mantra = document.querySelector('.mantra');
+const NAME_MAX_LENGTH = 16;
+const NAME_PATTERN = /^[\p{L}][\p{L}'’ -]*$/u;
+const EMAIL_PATTERN = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
-  // added
-  // Check if first name and email are already in local storage
-  firstNameLocalStorage = localStorage.getItem('firstName');
-  const email = localStorage.getItem('email');
+function timeGreeting(hours) {
+  if (hours >= 5 && hours < 12) {
+    return 'Good Morning';
+  }
+  if (hours >= 12 && hours < 17) {
+    return 'Good Afternoon';
+  }
+  if (hours >= 17 && hours < 20) {
+    return 'Good Evening';
+  }
+  return 'Good Night';
+}
 
-  if (firstNameLocalStorage && email) {
-    // If first name and email are already in local storage, show the clock and mantra
-    clock.style.display = 'block';
-    updateMantra(firstNameLocalStorage);
-    mantra.style.display = 'block';
-    userForm.style.display = 'none';
-  } else {
-    // If first name and/or email are not in local storage, show the form and hide the clock and mantra
-    clock.style.display = 'none';
-    mantra.style.display = 'none';
-    userForm.style.display = 'block';
+class GreetingFlow {
+  #mantra = document.querySelector('.mantra');
+  #greeting = document.querySelector('#greeting');
+  #nameInput = document.querySelector('#firstName');
+  #nameMeasure = document.querySelector('.nameMeasure');
+  #emailStep = document.querySelector('.emailStep');
+  #emailInput = document.querySelector('#email');
+  #skipButton = document.querySelector('.skipEmail');
+  #savedName = '';
+  #emailAsked = false;
+
+  constructor() {
+    this.#savedName = (localStorage.getItem(NAME_KEY) || '').trim();
+    this.renderGreeting();
+    this.#nameInput.value = this.#savedName;
+    this.#fitName();
+    this.#wireName();
+    this.#wireEmail();
+    if (this.#savedName) {
+      this.#revealEmailStep();
+    }
   }
 
-  userForm.addEventListener('submit', function (e) {
-    e.preventDefault();
-    const firstNameInputValue = document.getElementById('firstName').value;
-    const email = document.getElementById('email').value;
+  // The greeting itself follows the clock, with or without a name.
+  renderGreeting() {
+    this.#greeting.textContent = timeGreeting(new Date().getHours());
+  }
 
-    // validation
-    const firstNameRegex = /^[a-zA-Z-']+$/;
-    if (
-      !firstNameInputValue ||
-      firstNameInputValue.length > 10 ||
-      !firstNameRegex.test(firstNameInputValue)
-    ) {
-      alert('Please enter a valid first name (max 10 characters, no spaces).');
+  #emailAnswered() {
+    return (
+      Boolean((localStorage.getItem(EMAIL_KEY) || '').trim()) ||
+      localStorage.getItem(EMAIL_SKIPPED_KEY) === '1'
+    );
+  }
+
+  #revealEmailStep() {
+    if (this.#emailAsked || this.#emailAnswered()) {
       return;
     }
-    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-    if (!emailRegex.test(email)) {
-      alert('Please enter a valid email address.');
+    this.#emailAsked = true;
+    this.#emailStep.classList.add('is-active');
+  }
+
+  #hideEmailStep() {
+    this.#emailStep.classList.remove('is-active');
+  }
+
+  // Width follows the typed text so the name sits inside the sentence.
+  #fitName() {
+    const value = this.#nameInput.value;
+    this.#nameMeasure.textContent = value;
+    const measured = this.#nameMeasure.getBoundingClientRect().width;
+    const fontSize = parseFloat(getComputedStyle(this.#nameInput).fontSize);
+    this.#nameInput.style.width = `${Math.max(measured, fontSize * 0.35)}px`;
+    this.#mantra.classList.toggle('has-name', value.trim().length > 0);
+  }
+
+  #wireName() {
+    this.#mantra.addEventListener('click', (event) => {
+      if (event.target === this.#nameInput) {
+        return;
+      }
+      const { length } = this.#nameInput.value;
+      this.#nameInput.focus();
+      this.#nameInput.setSelectionRange(length, length);
+    });
+
+    this.#nameInput.addEventListener('focus', () => {
+      this.#mantra.classList.add('is-editing');
+    });
+
+    this.#nameInput.addEventListener('input', () => {
+      this.#nameInput.removeAttribute('aria-invalid');
+      this.#fitName();
+    });
+
+    this.#nameInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        this.#commitTypedName();
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        this.#restoreName();
+      }
+    });
+
+    this.#nameInput.addEventListener('blur', () => {
+      this.#mantra.classList.remove('is-editing');
+      const typed = this.#nameInput.value.trim();
+      if (!typed || typed === this.#savedName) {
+        this.#restoreName();
+        return;
+      }
+      if (!this.#saveName(typed)) {
+        this.#restoreName();
+      }
+    });
+  }
+
+  #commitTypedName() {
+    const typed = this.#nameInput.value.trim();
+    if (!typed) {
+      this.#restoreName();
       return;
     }
-    if (!emailRegex.test(email) || !firstNameRegex.test(firstNameInputValue)) {
-      alert('Please enter a valid first name and email.');
+    if (!this.#saveName(typed)) {
+      this.#nameInput.setAttribute('aria-invalid', 'true');
       return;
     }
-
-    ///
-    localStorage.setItem('firstName', firstNameInputValue);
-    localStorage.setItem('email', email);
-    firstNameLocalStorage = firstNameInputValue; // Update firstNameLocalStorage with the new first name value, this should help with avoiding reverting the variable value back to `undefined`
-
-    // Show the clock and mantra and remove the form after submission
-    clock.style.display = 'block';
-    updateMantra();
-    mantra.style.display = 'block';
-    // if there's firstName and email in local storage then remove userForm
-    if (localStorage.getItem('firstName') && localStorage.getItem('email')) {
-      userForm.remove();
-    }
-  });
-
-  function updateMantra() {
-    const now = new Date();
-    const hours = now.getHours();
-    const firstName = localStorage.getItem('firstName');
-
-    if (!firstName) {
-      // Handle the case where firstName is not set
-      console.log(`firstName localStorage inside updateMantra() value:- `);
-      console.log(firstName);
-      return; // Exit the function early
-    }
-
-    let message;
-    let greeting;
-    if (hours >= 5 && hours < 12) {
-      greeting = `Good Morning, `;
-    } else if (hours >= 12 && hours < 17) {
-      greeting = `Good Afternoon, `;
-    } else if (hours >= 17 && hours < 20) {
-      greeting = `Good Evening, `;
+    this.#nameInput.removeAttribute('aria-invalid');
+    if (this.#emailStep.classList.contains('is-active')) {
+      // The step has to be visible before it can take focus
+      void this.#emailStep.offsetHeight;
+      requestAnimationFrame(() => this.#emailInput.focus());
     } else {
-      greeting = `Good Night, `;
+      this.#nameInput.blur();
     }
-    message = greeting + firstName;
-    mantra.textContent = message;
-    userForm?.remove();
   }
 
-  // Update the mantra text every hour
-  setInterval(updateMantra, 60 * 60 * 1000);
-});
+  #saveName(value) {
+    if (value.length > NAME_MAX_LENGTH || !NAME_PATTERN.test(value)) {
+      return false;
+    }
+    this.#savedName = value;
+    localStorage.setItem(NAME_KEY, value);
+    this.#nameInput.value = value;
+    this.#fitName();
+    this.#revealEmailStep();
+    return true;
+  }
+
+  #restoreName() {
+    this.#nameInput.value = this.#savedName;
+    this.#nameInput.removeAttribute('aria-invalid');
+    this.#fitName();
+    if (this.#nameInput === document.activeElement) {
+      this.#nameInput.blur();
+    }
+  }
+
+  #wireEmail() {
+    this.#emailInput.addEventListener('input', () => {
+      this.#emailInput.removeAttribute('aria-invalid');
+    });
+
+    this.#emailInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        this.#commitEmail();
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        this.#skipEmail();
+      }
+    });
+
+    this.#emailInput.addEventListener('blur', () => {
+      if (!this.#emailStep.classList.contains('is-active')) {
+        return;
+      }
+      const value = this.#emailInput.value.trim();
+      if (EMAIL_PATTERN.test(value)) {
+        localStorage.setItem(EMAIL_KEY, value);
+        this.#hideEmailStep();
+      }
+    });
+
+    this.#skipButton.addEventListener('click', () => this.#skipEmail());
+  }
+
+  #commitEmail() {
+    const value = this.#emailInput.value.trim();
+    if (!EMAIL_PATTERN.test(value)) {
+      this.#emailInput.setAttribute('aria-invalid', 'true');
+      return;
+    }
+    localStorage.setItem(EMAIL_KEY, value);
+    this.#emailInput.removeAttribute('aria-invalid');
+    this.#hideEmailStep();
+    this.#emailInput.blur();
+  }
+
+  #skipEmail() {
+    localStorage.setItem(EMAIL_SKIPPED_KEY, '1');
+    this.#emailInput.value = '';
+    this.#emailInput.removeAttribute('aria-invalid');
+    this.#hideEmailStep();
+    this.#emailInput.blur();
+  }
+}
+
+class Clock {
+  constructor(clockElement, greetingFlow) {
+    this.clockElement = clockElement;
+    this.greetingFlow = greetingFlow;
+    this.updateTime();
+    this.startClockTicking();
+  }
+
+  startClockTicking() {
+    setInterval(() => this.updateTime(), 60000);
+  }
+
+  updateTime() {
+    const now = new Date();
+    const hours = String(now.getHours()).padStart(2, '0');
+    const minutes = String(now.getMinutes()).padStart(2, '0');
+    this.clockElement.textContent = `${hours}:${minutes}`;
+    this.greetingFlow.renderGreeting();
+  }
+}
+
+const greetingFlow = new GreetingFlow();
+const clockElement = document.querySelector('.clock');
+// eslint-disable-next-line no-unused-vars
+const clock = new Clock(clockElement, greetingFlow);
 
 //////////////////////////////////////
 function fadeIn(element) {
@@ -117,60 +263,6 @@ document.addEventListener('DOMContentLoaded', function () {
   fadeIn(document.querySelector('.fade-in'));
 });
 /////
-class Clock {
-  constructor(clockElement, mainTextElement, userName) {
-    this.clockElement = clockElement;
-    this.mainTextElement = mainTextElement;
-    this.userName = userName;
-    this.setupClock();
-  }
-
-  setupClock() {
-    this.updateTime();
-    this.startClockTicking();
-  }
-
-  startClockTicking() {
-    setInterval(() => this.updateTime(), 60000);
-  }
-
-  updateTime() {
-    const dateObj = new Date();
-    let hours = dateObj.getHours();
-    let minutes = dateObj.getMinutes();
-    hours = hours < 10 ? `0${hours}` : hours;
-    minutes = minutes < 10 ? `0${minutes}` : minutes;
-
-    const time = `${hours}:${minutes}`;
-    this.clockElement.textContent = time;
-
-    this.greetUser(hours);
-  }
-
-  greetUser(hours) {
-    if (hours >= 5 && hours < 12) {
-      this.mainTextElement.textContent = `Good Morning, ${this.userName}`;
-    } else if (hours >= 12 && hours < 17) {
-      this.mainTextElement.textContent = `Good Afternoon, ${this.userName}`;
-    } else if (hours >= 17 && hours < 20) {
-      this.mainTextElement.textContent = `Good Evening, ${this.userName}`;
-    } else {
-      this.mainTextElement.textContent = `Good Night, ${this.userName}`;
-    }
-  }
-}
-
-const clockElement = document.querySelector('.clock');
-const mainTextElement = document.querySelector('.mantra');
-
-let userName;
-/* Hardcoded, to be changed dynamically from input from users */
-/* Either a greeting or a mantra */
-/* That's why I put a general name for .mantra as mainTextElement */
-
-// eslint-disable-next-line no-unused-vars
-const clock = new Clock(clockElement, mainTextElement, userName);
-
 /// ///////////////////
 class WeatherApp {
   #API_KEY = import.meta.env.VITE_OPENWEATHER_API_KEY;
