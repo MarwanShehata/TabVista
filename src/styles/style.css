@@ -381,95 +381,178 @@ li[role='listitem'] {
 }
 
 /*
-  Greeting form
-  Same surface as the grocery card and the same field recipe as its input, so
-  the two blocks read as one design instead of a pasted-on form.
+  Greeting
+  The greeting is the field. At rest it is only text: no border, no box, no
+  placeholder and no button. Clicking it lets you type your name straight into
+  the line, and the email line waits below in reserved space so the clock
+  never moves when the flow advances.
 */
-.userForm {
-  display: flex !important;
-  flex-direction: column;
-  align-items: stretch;
+.mantra {
+  cursor: text;
+}
+
+.mantra span {
+  display: inline-block;
+}
+
+.nameSlot {
+  position: relative;
+  white-space: pre;
+}
+
+.nameSeparator {
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.mantra.has-name .nameSeparator,
+.mantra.is-editing .nameSeparator {
+  opacity: 1;
+}
+
+/* Measures the typed name so the line grows with it, character by character */
+.nameMeasure {
+  position: absolute;
+  visibility: hidden;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.nameInput {
+  width: 0.4em;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  caret-color: var(--primary-100);
+  vertical-align: baseline;
+}
+
+.nameInput::selection {
+  color: var(--accent-950);
+  background: var(--primary-100);
+}
+
+/* Focus is shown by a hairline under the name, never by a box */
+.mantra.is-editing .nameInput {
+  box-shadow: inset 0 -1px 0 hsla(0, 0%, 100%, 0.35);
+}
+
+.nameInput[aria-invalid='true'] {
+  box-shadow: inset 0 -1px 0 var(--primary-400);
+}
+
+/* The return glyph: feedback that Enter commits, gone the moment you leave */
+.enterHint {
+  position: absolute;
+  top: 56%;
+  left: calc(100% + 0.35em);
+  width: 1em;
+  height: 1em;
+  font-size: var(--step--1);
+  color: hsla(0, 0%, 100%, 0.55);
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+
+.mantra.is-editing .enterHint {
+  opacity: 1;
+}
+
+.enterHint svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/*
+  Email line
+  Optional and quiet: one hairline under the field, a small skip next to it.
+  Its height is always reserved, so nothing above it moves when it appears.
+*/
+.emailStep {
+  display: flex;
+  align-items: center;
   justify-content: center;
   gap: var(--space-2xs);
-  width: clamp(13rem, 20vw, 17rem);
-  padding: var(--space-2xs);
-  background-color: var(--overlay-bg-color);
-  border: 1px solid hsla(0, 0%, 100%, 0.12);
-  border-radius: 10px;
-  backdrop-filter: blur(6px);
-}
-
-.userForm input,
-.userForm .btn {
-  width: 100%;
-  height: auto;
-  min-height: 0;
-  margin: 0;
-  padding: var(--space-3xs) var(--space-2xs);
-  font-size: var(--step--2);
-  line-height: 1.5;
-  color: var(--primary-100);
-  background: transparent;
-  border: 2px solid var(--accent-100);
-  border-radius: 10px;
-  outline: none;
+  min-height: calc(var(--step--2) * 2.2);
+  margin-block-start: var(--space-2xs);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-0.25rem);
   transition:
-    border-color 0.2s ease,
-    background-color 0.2s ease;
+    opacity 0.35s ease,
+    transform 0.35s ease,
+    visibility 0s linear 0.35s;
 }
 
-.userForm input::placeholder {
-  color: hsla(0, 0%, 100%, 0.55);
+.emailStep.is-active {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition:
+    opacity 0.35s ease,
+    transform 0.35s ease,
+    visibility 0s;
 }
 
-.userForm .btn:hover {
-  border-color: var(--primary-100);
-}
-
-.userForm input:focus-visible,
-.userForm .btn:focus-visible {
-  border-color: var(--primary-100);
-}
-
-.btn {
-  background-color: #222;
-  border-radius: 4px;
-  border-style: none;
-  box-sizing: border-box;
-  color: #fff;
-  cursor: pointer;
-  display: inline-block;
-  font-size: var(--step--2);
-  font-weight: 700;
-  line-height: 1.5;
+.emailInput {
+  width: min(60vw, 18rem);
   margin: 0;
-  max-width: none;
-  min-height: 44px;
-  min-width: 10px;
+  padding: 0;
+  font-size: var(--step--2);
+  font-weight: 400;
+  color: var(--primary-100);
+  background: none;
+  border: 0;
+  border-radius: 0;
   outline: none;
-  overflow: hidden;
-  padding: 9px 20px 8px;
-  position: relative;
-  text-align: center;
-  text-transform: none;
-  user-select: none;
-  -webkit-user-select: none;
-  touch-action: manipulation;
-  width: 100%;
+  box-shadow: inset 0 -1px 0 transparent;
+  transition: box-shadow 0.2s ease;
 }
 
-.btn:hover,
-.btn:focus {
-  opacity: 0.75;
+.emailInput::placeholder {
+  color: hsla(0, 0%, 100%, 0.45);
 }
 
-.userForm .btn {
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  color: var(--text-50);
+.emailInput:focus-visible {
+  box-shadow: inset 0 -1px 0 hsla(0, 0%, 100%, 0.4);
+}
+
+.emailInput[aria-invalid='true'] {
+  box-shadow: inset 0 -1px 0 var(--primary-400);
+}
+
+.skipEmail {
+  padding: 0;
+  font-size: var(--step--3);
+  color: hsla(0, 0%, 100%, 0.5);
+  background: none;
+  border: 0;
   cursor: pointer;
-  overflow: visible;
+  text-decoration: underline;
+  text-decoration-color: hsla(0, 0%, 100%, 0.25);
+  text-underline-offset: 0.25em;
+  transition: color 0.2s ease;
 }
+
+.skipEmail:hover,
+.skipEmail:focus-visible {
+  color: var(--text-50);
+}
+
 
 /* Bottom LeftSection Styles */
 
