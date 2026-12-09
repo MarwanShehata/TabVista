@@ -140,16 +140,23 @@ body {
 }
 
 /*
-  List
+  Grocery list
+  Built from the dashboard's own tokens: the overlay surface colour, the
+  accent-100 outline the form fields use, 10px radii and the fluid type steps,
+  so the card reads as part of the page instead of a pasted-on widget.
 */
 
 .topLeft {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  max-width: fit-content;
-  background-color: hsla(353, 47%, 40%, 0.112);
+  align-items: stretch;
+  gap: var(--space-3xs);
+  width: clamp(12rem, 18vw, 17.5rem);
+  padding: var(--space-2xs);
+  background-color: var(--overlay-bg-color);
+  border: 1px solid hsla(0, 0%, 100%, 0.12);
   border-radius: 10px;
+  backdrop-filter: blur(6px);
 }
 
 .app-insert,
@@ -159,13 +166,22 @@ body {
 
 .app-insert input {
   width: 100%;
-  color: var(--text-50);
-  padding: var(--space-3xs);
+  color: var(--primary-100);
+  padding: var(--space-3xs) var(--space-2xs);
   font-size: var(--step--2);
-  border: none;
-  border-bottom: 1px solid var(--accent-100);
+  background: transparent;
+  border: 2px solid var(--accent-100);
+  border-radius: 10px;
   outline: none;
-  /* border-radius: 4px; */
+  transition: border-color 0.2s ease;
+}
+
+.app-insert input::placeholder {
+  color: hsla(0, 0%, 100%, 0.55);
+}
+
+.app-insert input:focus-visible {
+  border-color: var(--primary-100);
 }
 
 .app-list ul {
@@ -173,49 +189,65 @@ body {
   list-style-type: none;
   padding: 0;
   max-width: 100%;
+  max-height: 45vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: hsla(0, 0%, 100%, 0.25) transparent;
+}
+
+.app-list ul:empty {
+  display: none;
 }
 
 .task {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: var(--space-5xs-4xs) var(--space-3xs);
-  transition: all 0.2s ease;
+  gap: var(--space-2xs);
+  padding: var(--space-5xs-4xs) var(--space-2xs);
   border-radius: 4px;
+  line-height: 1.35;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    opacity 0.2s ease;
 }
 
 .task:hover {
-  background: var(--primary-400);
+  background: hsla(0, 0%, 100%, 0.1);
   cursor: pointer;
 }
 
 .task-complete {
   text-decoration: line-through;
   color: var(--primary-100);
+  opacity: 0.65;
 }
 
 a.remove-task {
-  border-inline-start: 1px solid var(--accent-100);
-  padding-inline-start: 3px;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  height: fit-content;
-  text-align: right;
+  flex-shrink: 0;
+  font-size: var(--step--4);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--text-50);
   opacity: 0;
-  transition: all 0.2s ease;
-  color: var(--accent-950);
-}
-#remove {
-  /**TODO doesnt work even with higher specificity and !important */
-  text-decoration: none !important;
-}
-.task:hover .remove-task {
-  opacity: 1;
+  transition:
+    opacity 0.2s ease,
+    color 0.2s ease;
 }
 
-.remove-task:hover {
-  color: var(--accent-800);
+.task:hover .remove-task,
+.remove-task:focus-visible {
+  opacity: 0.7;
+}
+
+.remove-task:hover,
+.remove-task:focus-visible {
+  opacity: 1;
+  color: var(--primary-400);
 }
 
 /* Top Right Styles */
@@ -445,7 +477,10 @@ p#quote {
   content: open-quote;
 }
 cite.quoteAuthor {
-  font-size: var(--step--1);
+  display: block;
+  margin-block-start: var(--space-5xs-4xs);
+  font-size: var(--step--3);
+  color: var(--primary-100);
 }
 
 @media only screen and (max-width: 400px) {
