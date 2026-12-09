@@ -380,23 +380,55 @@ li[role='listitem'] {
   }
 }
 
+/*
+  Greeting form
+  Same surface as the grocery card and the same field recipe as its input, so
+  the two blocks read as one design instead of a pasted-on form.
+*/
 .userForm {
   display: flex !important;
   flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
+  align-items: stretch;
+  justify-content: center;
+  gap: var(--space-2xs);
+  width: clamp(13rem, 20vw, 17rem);
+  padding: var(--space-2xs);
+  background-color: var(--overlay-bg-color);
+  border: 1px solid hsla(0, 0%, 100%, 0.12);
+  border-radius: 10px;
+  backdrop-filter: blur(6px);
 }
 
-form > * {
-  margin: 10px;
-  border: 1px red solid;
-  height: 30px;
-  background-color: #0a1307;
-  border-radius: 3px;
+.userForm input,
+.userForm .btn {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: var(--space-3xs) var(--space-2xs);
+  font-size: var(--step--2);
+  line-height: 1.5;
+  color: var(--primary-100);
+  background: transparent;
+  border: 2px solid var(--accent-100);
+  border-radius: 10px;
+  outline: none;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
 }
-form > *:hover,
-form > *:active {
-  opacity: 50%;
+
+.userForm input::placeholder {
+  color: hsla(0, 0%, 100%, 0.55);
+}
+
+.userForm .btn:hover {
+  border-color: var(--primary-100);
+}
+
+.userForm input:focus-visible,
+.userForm .btn:focus-visible {
+  border-color: var(--primary-100);
 }
 
 .btn {
@@ -430,17 +462,13 @@ form > *:active {
 .btn:focus {
   opacity: 0.75;
 }
-form > input {
-  color: var(--primary-100);
-  border: 2px solid var(--accent-100);
-  border-radius: 10px;
-  padding: 10px 25px;
-  background: transparent;
-  max-width: 190px;
-}
 
-form > input:active {
-  box-shadow: 2px 2px 15px var(--accent-100) inset;
+.userForm .btn {
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  color: var(--text-50);
+  cursor: pointer;
+  overflow: visible;
 }
 
 /* Bottom LeftSection Styles */
