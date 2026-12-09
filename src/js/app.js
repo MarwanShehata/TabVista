@@ -295,30 +295,219 @@ const app = new WeatherApp();
 app.getWeather();
 
 /////////////
+/* Quotes
+   The old source (api.quotable.io) went offline: the host no longer resolves,
+   so every request failed and the block rendered as an empty pair of quote
+   marks. Quotes now come from a keyless source, then the last quote that
+   worked, then this built-in list, so the block is never empty. */
+const QUOTE_BUILT_INS = [
+  { content: 'Simplicity is the soul of efficiency.', author: 'Austin Freeman' },
+  { content: 'Well done is better than well said.', author: 'Benjamin Franklin' },
+  { content: 'The best way out is always through.', author: 'Robert Frost' },
+  { content: 'It always seems impossible until it is done.', author: 'Nelson Mandela' },
+  { content: 'Talk is cheap. Show me the code.', author: 'Linus Torvalds' },
+  { content: 'Premature optimization is the root of all evil.', author: 'Donald Knuth' },
+  { content: 'Measure twice, cut once.', author: 'Proverb' },
+  { content: 'Fortune favors the bold.', author: 'Virgil' },
+  { content: 'Fall seven times, stand up eight.', author: 'Japanese Proverb' },
+  { content: 'Smooth seas do not make skillful sailors.', author: 'African Proverb' },
+  { content: 'A goal without a plan is just a wish.', author: 'Antoine de Saint-Exupery' },
+  { content: 'Discipline is the bridge between goals and accomplishment.', author: 'Jim Rohn' },
+  { content: 'The journey of a thousand miles begins with one step.', author: 'Lao Tzu' },
+  { content: 'Knowing is not enough; we must apply.', author: 'Johann Wolfgang von Goethe' },
+  { content: 'Very little is needed to make a happy life.', author: 'Marcus Aurelius' },
+  { content: 'Waste no more time arguing what a good man should be. Be one.', author: 'Marcus Aurelius' },
+  { content: 'Genius is one percent inspiration, ninety-nine percent perspiration.', author: 'Thomas Edison' },
+  { content: 'Small deeds done are better than great deeds planned.', author: 'Peter Marshall' },
+  { content: 'First, solve the problem. Then, write the code.', author: 'John Johnson' },
+  { content: 'Make it work, make it right, make it fast.', author: 'Kent Beck' },
+  { content: 'Programs must be written for people to read.', author: 'Harold Abelson' },
+  { content: 'Done is better than perfect.', author: 'Sheryl Sandberg' },
+  { content: 'Whether you think you can or you think you cannot, you are right.', author: 'Henry Ford' },
+  { content: 'You cannot build a reputation on what you are going to do.', author: 'Henry Ford' },
+];
+
 class QuoteFetcher {
   // Private properties
   #quoteLength = 100;
-  #apiURL = `https://api.quotable.io/random?maxLength=${this.#quoteLength}`;
+  #cacheKey = 'tabvistaQuote';
+  #timeoutMs = 6000;
+  #fallbackDelayMs = 1200;
+  #lastBuiltInIndex = -1;
+  #rendered = false;
   #quoteElement = document.querySelector('#quote');
   #authorElement = document.querySelector('.quoteAuthor');
+  #quoteContainer = document.querySelector('.quoteContainer');
+
   constructor() {
-    this.#fetchRandomQuote();
+    this.#loadQuote();
+  }
+
+  async #loadQuote() {
+    // Show a saved quote quickly, then swap in the live one when it lands.
+    const fallbackTimer = setTimeout(
+      () => this.#showSavedQuote(),
+      this.#fallbackDelayMs,
+    );
+
+    try {
+      const quote = await this.#fetchRandomQuote();
+      clearTimeout(fallbackTimer);
+      this.#cacheQuote(quote);
+      this.#render(quote, 'live');
+    } catch (error) {
+      clearTimeout(fallbackTimer);
+      this.#showSavedQuote();
+      console.warn(
+        `Quote source unavailable (${error.message}). Showing a saved quote instead.`,
+      );
+    }
   }
 
   async #fetchRandomQuote() {
+    const sources = [
+      () => this.#fetchFromQuotable(),
+      () => this.#fetchFromDummyJson(),
+    ];
+    let lastError = new Error('no quote source answered');
+
+    for (let i = 0; i < sources.length; i += 1) {
+      try {
+        return await sources[i]();
+      } catch (error) {
+        lastError = error;
+      }
+    }
+
+    throw lastError;
+  }
+
+  async #fetchFromQuotable() {
+    const data = await this.#fetchJson(
+      `https://api.quotable.kurokeita.dev/api/quotes/random?maxLength=${
+        this.#quoteLength
+      }`,
+    );
+    const content = data?.quote?.content;
+    if (!content) {
+      throw new Error('unexpected response shape');
+    }
+
+    return {
+      content: this.#clean(content),
+      author: (data.quote.author?.name || 'Unknown').trim(),
+    };
+  }
+
+  async #fetchFromDummyJson() {
+    const skip = Math.floor(Math.random() * 100);
+    const data = await this.#fetchJson(
+      `https://dummyjson.com/quotes?limit=30&skip=${skip}`,
+    );
+    const quotes = Array.isArray(data?.quotes) ? data.quotes : [];
+    const usable = quotes.filter(
+      (item) =>
+        typeof item.quote === 'string' &&
+        item.quote.trim() &&
+        item.quote.trim().length <= this.#quoteLength &&
+        !this.#isTitleCased(item.quote),
+    );
+    if (usable.length === 0) {
+      throw new Error('no usable quote in response');
+    }
+
+    const picked = usable[Math.floor(Math.random() * usable.length)];
+    return {
+      content: this.#clean(picked.quote),
+      author: (picked.author || 'Unknown').trim(),
+    };
+  }
+
+  async #fetchJson(url) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), this.#timeoutMs);
+
     try {
-      const response = await fetch(this.#apiURL, {
+      const response = await fetch(url, {
         method: 'GET',
         headers: {
           Accept: 'application/json',
         },
+        signal: controller.signal,
       });
-      const data = await response.json();
-      this.#quoteElement.textContent = data.content;
-      this.#authorElement.textContent = data.author;
-    } catch (error) {
-      console.error(error);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      return await response.json();
+    } finally {
+      clearTimeout(timeout);
     }
+  }
+
+  #clean(text) {
+    return text.trim().replace(/\s+/g, ' ');
+  }
+
+  // One source ships quotes in Title Case, which reads badly in this block.
+  #isTitleCased(text) {
+    const words = text.split(/\s+/).filter((word) => /[a-z]/i.test(word));
+    if (words.length < 4) {
+      return false;
+    }
+
+    const capitalised = words.filter((word) => /^[A-Z]/.test(word)).length;
+    return capitalised / words.length > 0.75;
+  }
+
+  #showSavedQuote() {
+    if (this.#rendered) {
+      return;
+    }
+
+    const cachedQuote = this.#readCachedQuote();
+    this.#render(
+      cachedQuote || this.#pickBuiltInQuote(),
+      cachedQuote ? 'saved' : 'built-in',
+    );
+    this.#quoteContainer.title =
+      'Live quote source unavailable, showing a saved quote';
+  }
+
+  #render(quote, source) {
+    this.#quoteElement.textContent = quote.content;
+    this.#authorElement.textContent = quote.author;
+    this.#quoteContainer.dataset.quoteSource = source;
+    this.#rendered = true;
+    if (source === 'live') {
+      this.#quoteContainer.removeAttribute('title');
+    }
+  }
+
+  #cacheQuote(quote) {
+    try {
+      localStorage.setItem(this.#cacheKey, JSON.stringify(quote));
+    } catch (error) {
+      console.warn('Could not save the quote for later.', error);
+    }
+  }
+
+  #readCachedQuote() {
+    try {
+      const cached = JSON.parse(localStorage.getItem(this.#cacheKey));
+      return cached && cached.content ? cached : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  #pickBuiltInQuote() {
+    let index = Math.floor(Math.random() * QUOTE_BUILT_INS.length);
+    if (index === this.#lastBuiltInIndex) {
+      index = (index + 1) % QUOTE_BUILT_INS.length;
+    }
+    this.#lastBuiltInIndex = index;
+    return QUOTE_BUILT_INS[index];
   }
 
   static init() {
